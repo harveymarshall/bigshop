@@ -9,6 +9,8 @@ anyio==4.14.1
     #   httpx
     #   langsmith
     #   starlette
+awscrt==0.35.0
+    # via backend
 beautifulsoup4==4.15.0
     # via backend
 bedrock-agentcore==1.17.0
