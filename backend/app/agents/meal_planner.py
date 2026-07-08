@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from typing import Sequence
@@ -24,6 +25,62 @@ def _preferences_text(preferences: Sequence[str]) -> str:
 
 def _meal_types_text(meal_types: Sequence[MealType]) -> str:
     return ", ".join(meal_types)
+
+
+def _repeat_count_for_type(request: PlanRequest, meal_type: MealType) -> int | None:
+    if meal_type == "breakfast" and request.repeat_breakfasts and "breakfast" in request.meal_types:
+        return request.breakfast_repeat_count
+    if meal_type == "lunch" and request.repeat_lunches and "lunch" in request.meal_types:
+        return request.lunch_repeat_count
+    return None
+
+
+def _unique_meal_count(days: int, repeat_count: int | None) -> int:
+    if repeat_count is None:
+        return days
+    return math.ceil(days / repeat_count)
+
+
+def _repeat_rules_text(request: PlanRequest) -> str:
+    rules: list[str] = []
+    if request.repeat_breakfasts and "breakfast" in request.meal_types:
+        rules.append(
+            f"Repeat each breakfast meal for {request.breakfast_repeat_count} consecutive days before switching."
+        )
+    if request.repeat_lunches and "lunch" in request.meal_types:
+        rules.append(
+            f"Repeat each lunch meal for {request.lunch_repeat_count} consecutive days before switching."
+        )
+    if not rules:
+        return "Do not repeat meals unless they naturally fit leftovers; dinners should be unique each day."
+    rules.append("Dinners should remain unique for each day.")
+    return " ".join(rules)
+
+
+def _expand_meals_for_type(
+    unique_meals: list[MealPlanItem],
+    meal_type: MealType,
+    request: PlanRequest,
+) -> list[MealPlanItem]:
+    repeat_count = _repeat_count_for_type(request, meal_type)
+    expanded: list[MealPlanItem] = []
+    for day in range(1, request.days + 1):
+        if repeat_count is None:
+            meal_index = day - 1
+        else:
+            meal_index = (day - 1) // repeat_count
+        source = unique_meals[meal_index % len(unique_meals)]
+        expanded.append(
+            MealPlanItem(
+                day=day,
+                meal_type=meal_type,
+                name=source.name,
+                servings=request.num_people,
+                estimated_cost_gbp=source.estimated_cost_gbp,
+                ingredients=source.ingredients,
+            )
+        )
+    return expanded
 
 
 def _build_demo_meal_plan(request: PlanRequest) -> MealPlan:
@@ -123,15 +180,19 @@ def _build_demo_meal_plan(request: PlanRequest) -> MealPlan:
             ),
         ],
     }
-    estimated_per_meal = round((request.budget_gbp * 0.7) / (request.days * len(request.meal_types)), 2)
-    meals = []
-    for day in range(1, request.days + 1):
-        for meal_type_index, meal_type in enumerate(request.meal_types):
-            templates = templates_by_type[meal_type]
-            name, ingredients = templates[(day + meal_type_index - 1) % len(templates)]
-            meals.append(
+    total_slots = request.days * len(request.meal_types)
+    estimated_per_meal = round((request.budget_gbp * 0.7) / total_slots, 2)
+    meals: list[MealPlanItem] = []
+    for meal_type in request.meal_types:
+        templates = templates_by_type[meal_type]
+        repeat_count = _repeat_count_for_type(request, meal_type)
+        unique_count = _unique_meal_count(request.days, repeat_count)
+        unique_meals: list[MealPlanItem] = []
+        for index in range(unique_count):
+            name, ingredients = templates[index % len(templates)]
+            unique_meals.append(
                 MealPlanItem(
-                    day=day,
+                    day=index + 1,
                     meal_type=meal_type,
                     name=name,
                     servings=request.num_people,
@@ -139,6 +200,8 @@ def _build_demo_meal_plan(request: PlanRequest) -> MealPlan:
                     ingredients=ingredients,
                 )
             )
+        meals.extend(_expand_meals_for_type(unique_meals, meal_type, request))
+    meals.sort(key=lambda meal: (meal.day, request.meal_types.index(meal.meal_type)))
     return MealPlan(meals=meals)
 
 
@@ -164,6 +227,7 @@ class MealPlannerAgent:
 You are a meal planning assistant for UK supermarket shoppers.
 Create a {request.days}-day meal plan for {request.num_people} people.
 Include these meal types for each day: {_meal_types_text(request.meal_types)}.
+{_repeat_rules_text(request)}
 Target ingredient spend of no more than {budget_target} GBP.
 {_preferences_text(request.dietary_preferences)}
 
@@ -189,6 +253,7 @@ Requirements:
 - meals must contain exactly {request.days * len(request.meal_types)} items
 - include one entry for each selected meal type on every day 1..{request.days}
 - meal_type must be one of: {_meal_types_text(request.meal_types)}
+- when breakfast or lunch repetition is requested, reuse the same meal name and ingredients across consecutive days before switching
 - each meal must include 3 to 6 ingredients
 - prefer ingredients commonly available at Tesco and Sainsbury's
 - no markdown, no commentary, no code fences

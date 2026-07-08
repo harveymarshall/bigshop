@@ -54,3 +54,48 @@ def test_plan_endpoint_supports_multiple_meal_types() -> None:
     assert sorted(meal["day"] for meal in meals).count(1) == 2
     assert sorted(meal["day"] for meal in meals).count(2) == 2
 
+
+def test_plan_endpoint_repeats_breakfasts_across_days() -> None:
+    response = client.post(
+        "/api/plan",
+        json={
+            "budget_gbp": 80,
+            "num_people": 4,
+            "shop": "tesco",
+            "dietary_preferences": [],
+            "days": 6,
+            "meal_types": ["breakfast", "dinner"],
+            "repeat_breakfasts": True,
+            "breakfast_repeat_count": 3,
+        },
+    )
+
+    assert response.status_code == 200
+    breakfasts = [
+        meal for meal in response.json()["meal_plan"]["meals"] if meal["meal_type"] == "breakfast"
+    ]
+    assert len(breakfasts) == 6
+    assert breakfasts[0]["name"] == breakfasts[1]["name"] == breakfasts[2]["name"]
+    assert breakfasts[3]["name"] == breakfasts[4]["name"] == breakfasts[5]["name"]
+
+
+def test_plan_endpoint_repeats_lunches_independently() -> None:
+    response = client.post(
+        "/api/plan",
+        json={
+            "budget_gbp": 80,
+            "num_people": 4,
+            "shop": "tesco",
+            "dietary_preferences": [],
+            "days": 4,
+            "meal_types": ["lunch", "dinner"],
+            "repeat_lunches": True,
+            "lunch_repeat_count": 2,
+        },
+    )
+
+    assert response.status_code == 200
+    lunches = [meal for meal in response.json()["meal_plan"]["meals"] if meal["meal_type"] == "lunch"]
+    assert len(lunches) == 4
+    assert lunches[0]["name"] == lunches[1]["name"]
+    assert lunches[2]["name"] == lunches[3]["name"]
