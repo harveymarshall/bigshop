@@ -1,9 +1,14 @@
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app import main
 
 
-client = TestClient(app)
+def setup_function() -> None:
+    main.use_deployed_agentcore.cache_clear() if hasattr(main.use_deployed_agentcore, "cache_clear") else None
+    main.os.environ["USE_DEPLOYED_AGENTCORE"] = "false"
+
+
+client = TestClient(main.app)
 
 
 def test_healthcheck() -> None:
@@ -31,6 +36,7 @@ def test_plan_endpoint_returns_structured_payload() -> None:
     assert {meal["meal_type"] for meal in payload["meal_plan"]["meals"]} == {"dinner"}
     assert payload["shopping_list"]["items"]
     assert "within_budget" in payload["cart"]
+    assert payload["budget_fit"]["status"] in {"within_budget", "closest_match"}
 
 
 def test_plan_endpoint_supports_multiple_meal_types() -> None:

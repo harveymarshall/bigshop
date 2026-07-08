@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 Shop = Literal["tesco", "sainsburys"]
 MealType = Literal["breakfast", "lunch", "dinner"]
+BudgetFitStatus = Literal["within_budget", "closest_match"]
 
 
 class IngredientQuantity(BaseModel):
@@ -27,6 +28,11 @@ class PlanRequest(BaseModel):
     breakfast_repeat_count: int = Field(default=1, ge=1, le=14)
     repeat_lunches: bool = False
     lunch_repeat_count: int = Field(default=1, ge=1, le=14)
+    # Used when routing to AgentCore for meal-planner revisions.
+    # When enabled, the AgentCore runtime should generate just one meal plan
+    # (no internal cart pricing / loop) using this revision context (if any).
+    planner_only: bool = False
+    budget_revision_context: BudgetRevisionContext | None = None
 
     @field_validator("dietary_preferences", mode="before")
     @classmethod
@@ -112,7 +118,7 @@ class CartLineItem(BaseModel):
     price_gbp: float = Field(..., ge=0)
     qty: int = Field(default=1, ge=1)
     total_gbp: float = Field(..., ge=0)
-    source: Literal["cli", "browser", "mock"]
+    source: Literal["cli", "browser", "mock", "estimate"]
     substitution_note: str | None = None
 
 
@@ -124,9 +130,32 @@ class CartResult(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class BudgetLineItemSummary(BaseModel):
+    ingredient: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    total_gbp: float = Field(..., ge=0)
+
+
+class BudgetRevisionContext(BaseModel):
+    attempt: int = Field(..., ge=1)
+    budget_gbp: float = Field(..., gt=0)
+    cart_total_gbp: float = Field(..., ge=0)
+    over_budget_gbp: float = Field(..., ge=0)
+    top_line_items: list[BudgetLineItemSummary] = Field(default_factory=list)
+    prior_plan_summary: str | None = None
+
+
+class BudgetFit(BaseModel):
+    status: BudgetFitStatus
+    attempts: int = Field(..., ge=1)
+    over_budget_gbp: float = Field(..., ge=0)
+    requires_user_approval: bool = False
+
+
 class PlanResult(BaseModel):
     meal_plan: MealPlan
     shopping_list: ShoppingList
     cart: CartResult
     provider: Literal["bedrock", "demo"]
+    budget_fit: BudgetFit | None = None
 

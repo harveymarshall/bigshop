@@ -52,7 +52,7 @@ export interface CartLineItem {
   price_gbp: number
   qty: number
   total_gbp: number
-  source: 'cli' | 'browser' | 'mock'
+  source: 'cli' | 'browser' | 'mock' | 'estimate'
   substitution_note: string | null
 }
 
@@ -64,11 +64,21 @@ export interface CartResult {
   notes: string[]
 }
 
+export type BudgetFitStatus = 'within_budget' | 'closest_match'
+
+export interface BudgetFit {
+  status: BudgetFitStatus
+  attempts: number
+  over_budget_gbp: number
+  requires_user_approval: boolean
+}
+
 export interface PlanResult {
   meal_plan: MealPlan
   shopping_list: ShoppingList
   cart: CartResult
   provider: 'bedrock' | 'demo'
+  budget_fit: BudgetFit | null
 }
 
 export interface GroceryCliToolStatus {
@@ -82,5 +92,7 @@ export interface ToolingHealth {
   grocery_cli: Record<Shop, GroceryCliToolStatus>
   browser_enabled: boolean
   require_live_grocery: boolean
+  planner_mode: 'local' | 'agentcore'
+  agentcore_runtime_configured: boolean
 }
 

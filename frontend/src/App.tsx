@@ -14,6 +14,7 @@ function App() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [toolingHealth, setToolingHealth] = useState<ToolingHealth | null>(null)
   const [toolingError, setToolingError] = useState<string | null>(null)
+  const [acceptedClosestMatch, setAcceptedClosestMatch] = useState(false)
 
   useEffect(() => {
     async function loadToolingHealth() {
@@ -33,6 +34,7 @@ function App() {
     try {
       setIsSubmitting(true)
       setError(null)
+      setAcceptedClosestMatch(false)
       const planResult = await createMealPlan(request)
       setResult(planResult)
     } catch (submitError) {
@@ -62,6 +64,7 @@ function App() {
         <section className="tooling-panel">
           <h3>Tooling readiness</h3>
           <p>
+            Planner mode: {toolingHealth.planner_mode} |{' '}
             Live grocery mode: {toolingHealth.require_live_grocery ? 'required' : 'optional'} | Browser fallback:{' '}
             {toolingHealth.browser_enabled ? 'enabled' : 'disabled'}
           </p>
@@ -83,7 +86,17 @@ function App() {
         <div className="results-layout">
           <MealPlanView mealPlan={result.meal_plan} />
           <ShoppingListView shoppingList={result.shopping_list} />
-          <CartView cart={result.cart} />
+          <CartView
+            cart={result.cart}
+            budgetFit={result.budget_fit}
+            acceptedClosestMatch={acceptedClosestMatch}
+            onAcceptClosestMatch={() => setAcceptedClosestMatch(true)}
+            onAdjustAndRetry={() => {
+              setResult(null)
+              setAcceptedClosestMatch(false)
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+          />
         </div>
       ) : (
         <section className="empty-state">
