@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+Shop = Literal["tesco", "sainsburys"]
+MealType = Literal["breakfast", "lunch", "dinner"]
+
+
+class IngredientQuantity(BaseModel):
+    ingredient: str
+    quantity: float = Field(..., gt=0)
+    unit: str = Field(..., min_length=1)
+    category: str = Field(..., min_length=1)
+
+
+class PlanRequest(BaseModel):
+    budget_gbp: float = Field(..., gt=0)
+    num_people: int = Field(..., ge=1, le=12)
+    shop: Shop
+    dietary_preferences: list[str] = Field(default_factory=list)
+    days: int = Field(default=7, ge=1, le=14)
+
+    @field_validator("dietary_preferences", mode="before")
+    @classmethod
+    def normalize_preferences(cls, value: object) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        if isinstance(value, list):
+            return [str(item).strip() for item in value if str(item).strip()]
+        raise TypeError("dietary_preferences must be a string or a list of strings")
+
+
+class MealPlanItem(BaseModel):
+    day: int = Field(..., ge=1)
+    meal_type: MealType = "dinner"
+    name: str = Field(..., min_length=1)
+    servings: int = Field(..., ge=1)
+    estimated_cost_gbp: float = Field(..., ge=0)
+    ingredients: list[IngredientQuantity] = Field(default_factory=list)
+
+
+class MealPlan(BaseModel):
+    meals: list[MealPlanItem] = Field(default_factory=list)
+
+
+class ShoppingListItem(BaseModel):
+    ingredient: str = Field(..., min_length=1)
+    quantity: float = Field(..., gt=0)
+    unit: str = Field(..., min_length=1)
+    category: str = Field(..., min_length=1)
+
+
+class ShoppingList(BaseModel):
+    items: list[ShoppingListItem] = Field(default_factory=list)
+
+
+class CartLineItem(BaseModel):
+    ingredient: str
+    product_id: str
+    name: str
+    price_gbp: float = Field(..., ge=0)
+    qty: int = Field(default=1, ge=1)
+    total_gbp: float = Field(..., ge=0)
+    source: Literal["estimate"]
+    substitution_note: str | None = None
+
+
+class CartResult(BaseModel):
+    line_items: list[CartLineItem] = Field(default_factory=list)
+    total_gbp: float = Field(..., ge=0)
+    budget_gbp: float = Field(..., ge=0)
+    within_budget: bool
+    notes: list[str] = Field(default_factory=list)
+
+
+class PlanResult(BaseModel):
+    meal_plan: MealPlan
+    shopping_list: ShoppingList
+    cart: CartResult
+    provider: Literal["bedrock", "demo"]
