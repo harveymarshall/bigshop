@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 Shop = Literal["tesco", "sainsburys"]
@@ -23,6 +23,10 @@ class PlanRequest(BaseModel):
     dietary_preferences: list[str] = Field(default_factory=list)
     days: int = Field(default=7, ge=1, le=14)
     meal_types: list[MealType] = Field(default_factory=lambda: ["dinner"])
+    repeat_breakfasts: bool = False
+    breakfast_repeat_count: int = Field(default=1, ge=1, le=14)
+    repeat_lunches: bool = False
+    lunch_repeat_count: int = Field(default=1, ge=1, le=14)
 
     @field_validator("dietary_preferences", mode="before")
     @classmethod
@@ -52,6 +56,20 @@ class PlanRequest(BaseModel):
             if meal_type not in deduped:
                 deduped.append(meal_type)
         return deduped or ["dinner"]
+
+    @model_validator(mode="after")
+    def normalize_repeat_controls(self) -> "PlanRequest":
+        if "breakfast" not in self.meal_types:
+            self.repeat_breakfasts = False
+        if "lunch" not in self.meal_types:
+            self.repeat_lunches = False
+        if not self.repeat_breakfasts:
+            self.breakfast_repeat_count = 1
+        if not self.repeat_lunches:
+            self.lunch_repeat_count = 1
+        self.breakfast_repeat_count = min(self.breakfast_repeat_count, self.days)
+        self.lunch_repeat_count = min(self.lunch_repeat_count, self.days)
+        return self
 
 
 class MealPlanItem(BaseModel):

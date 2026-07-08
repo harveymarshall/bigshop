@@ -14,6 +14,10 @@ const defaultState = {
   dietaryPreferences: '',
   days: '7',
   mealTypes: ['dinner'] as MealType[],
+  repeatBreakfasts: false,
+  breakfastRepeatCount: '3',
+  repeatLunches: false,
+  lunchRepeatCount: '2',
 }
 
 const mealTypeOptions: { value: MealType; label: string }[] = [
@@ -29,6 +33,10 @@ export function PlanForm({ isSubmitting, onSubmit }: PlanFormProps) {
   const [dietaryPreferences, setDietaryPreferences] = useState(defaultState.dietaryPreferences)
   const [days, setDays] = useState(defaultState.days)
   const [mealTypes, setMealTypes] = useState<MealType[]>(defaultState.mealTypes)
+  const [repeatBreakfasts, setRepeatBreakfasts] = useState(defaultState.repeatBreakfasts)
+  const [breakfastRepeatCount, setBreakfastRepeatCount] = useState(defaultState.breakfastRepeatCount)
+  const [repeatLunches, setRepeatLunches] = useState(defaultState.repeatLunches)
+  const [lunchRepeatCount, setLunchRepeatCount] = useState(defaultState.lunchRepeatCount)
 
   const parsedPreferences = useMemo(
     () => dietaryPreferences.split(',').map((item) => item.trim()).filter(Boolean),
@@ -54,6 +62,10 @@ export function PlanForm({ isSubmitting, onSubmit }: PlanFormProps) {
       dietary_preferences: parsedPreferences,
       days: Number(days),
       meal_types: mealTypes,
+      repeat_breakfasts: repeatBreakfasts,
+      breakfast_repeat_count: Number(breakfastRepeatCount),
+      repeat_lunches: repeatLunches,
+      lunch_repeat_count: Number(lunchRepeatCount),
     })
   }
 
@@ -130,6 +142,62 @@ export function PlanForm({ isSubmitting, onSubmit }: PlanFormProps) {
           ))}
         </div>
       </fieldset>
+
+      {mealTypes.includes('breakfast') ? (
+        <fieldset className="field repeat-fieldset">
+          <legend>Breakfast repetition</legend>
+          <label className="meal-type-option">
+            <input
+              checked={repeatBreakfasts}
+              onChange={(event) => setRepeatBreakfasts(event.target.checked)}
+              type="checkbox"
+            />
+            <span>Repeat breakfasts to save budget</span>
+          </label>
+          {repeatBreakfasts ? (
+            <label className="field">
+              <span>Repeat each breakfast for</span>
+              <input
+                min="1"
+                max={Number(days)}
+                type="number"
+                value={breakfastRepeatCount}
+                onChange={(event) => setBreakfastRepeatCount(event.target.value)}
+                required
+              />
+              <span className="muted">days</span>
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
+
+      {mealTypes.includes('lunch') ? (
+        <fieldset className="field repeat-fieldset">
+          <legend>Lunch repetition</legend>
+          <label className="meal-type-option">
+            <input
+              checked={repeatLunches}
+              onChange={(event) => setRepeatLunches(event.target.checked)}
+              type="checkbox"
+            />
+            <span>Repeat lunches to save budget</span>
+          </label>
+          {repeatLunches ? (
+            <label className="field">
+              <span>Repeat each lunch for</span>
+              <input
+                min="1"
+                max={Number(days)}
+                type="number"
+                value={lunchRepeatCount}
+                onChange={(event) => setLunchRepeatCount(event.target.value)}
+                required
+              />
+              <span className="muted">days</span>
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
 
       <button className="primary-button" type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Planning meals...' : 'Create meal plan'}

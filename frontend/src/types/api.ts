@@ -8,6 +8,10 @@ export interface PlanRequest {
   dietary_preferences: string[]
   days: number
   meal_types: MealType[]
+  repeat_breakfasts: boolean
+  breakfast_repeat_count: number
+  repeat_lunches: boolean
+  lunch_repeat_count: number
 }
 
 export interface IngredientQuantity {
