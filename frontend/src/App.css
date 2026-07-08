@@ -104,6 +104,16 @@
   border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
+.tooling-panel {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  padding: 20px 24px;
+  text-align: left;
+}
+
 .results-layout {
   display: grid;
   gap: 24px;

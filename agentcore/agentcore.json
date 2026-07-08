@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.agentcore.aws.dev/v1/agentcore.json",
+  "name": "Bigshop",
+  "version": 1,
+  "managedBy": "CDK",
+  "tags": {
+    "agentcore:created-by": "agentcore-cli",
+    "agentcore:project-name": "Bigshop"
+  },
+  "runtimes": [
+    {
+      "name": "bigshop_agent_container",
+      "build": "Container",
+      "entrypoint": "agent.py",
+      "codeLocation": "./backend/runtime_agent/",
+      "dockerfile": "Dockerfile",
+      "executionRoleArn": "arn:aws:iam::923317565952:role/BigshopAgentCoreRuntimeRole",
+      "instrumentation": {
+        "enableOtel": false
+      },
+      "envVars": [
+        {
+          "name": "AWS_REGION",
+          "value": "us-east-1"
+        },
+        {
+          "name": "BEDROCK_MODEL_ID",
+          "value": "google.gemma-3-27b-it"
+        },
+        {
+          "name": "ENABLE_AGENTCORE_BROWSER",
+          "value": "false"
+        },
+        {
+          "name": "REQUIRE_BEDROCK",
+          "value": "true"
+        }
+      ],
+      "networkMode": "PUBLIC",
+      "protocol": "HTTP"
+    }
+  ],
+  "memories": [],
+  "knowledgeBases": [],
+  "credentials": [],
+  "evaluators": [],
+  "onlineEvalConfigs": [],
+  "agentCoreGateways": [],
+  "policyEngines": [],
+  "configBundles": [],
+  "abTests": [],
+  "harnesses": [],
+  "datasets": [],
+  "payments": []
+}

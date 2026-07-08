@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import json
 import os
+import re
 from typing import Sequence
-
-from langchain_aws import ChatBedrockConverse
 
 from app.schemas import IngredientQuantity, MealPlan, MealPlanItem, PlanRequest
 
 
-DEFAULT_MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "anthropic.claude-3-5-sonnet-20240620-v1:0")
-DEFAULT_REGION = os.getenv("AWS_REGION", "eu-central-1")
+DEFAULT_MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "google.gemma-4-31b")
+DEFAULT_REGION = os.getenv("AWS_REGION", "us-east-1")
+
+
+def _require_bedrock() -> bool:
+    return os.getenv("REQUIRE_BEDROCK", "false").lower() in {"1", "true", "yes"}
 
 
 def _preferences_text(preferences: Sequence[str]) -> str:
@@ -99,21 +103,18 @@ class MealPlannerAgent:
         self.model_id = DEFAULT_MODEL_ID
         self.region = DEFAULT_REGION
 
-    def _llm(self) -> ChatBedrockConverse | None:
-        if not os.getenv("AWS_ACCESS_KEY_ID") and not os.getenv("AWS_PROFILE"):
-            return None
-        return ChatBedrockConverse(
-            model=self.model_id,
-            region_name=self.region,
-            temperature=0.2,
-        )
+    def _llm(self):
+        import boto3
+
+        return boto3.client("bedrock-runtime", region_name=self.region)
+
+    def _extract_json_object(self, raw_text: str) -> dict:
+        match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+        if not match:
+            raise ValueError("Model response did not contain JSON")
+        return json.loads(match.group(0))
 
     def plan(self, request: PlanRequest) -> tuple[MealPlan, str]:
-        llm = self._llm()
-        if llm is None:
-            return _build_demo_meal_plan(request), "demo"
-
-        structured_llm = llm.with_structured_output(MealPlan)
         budget_target = round(request.budget_gbp * 0.7, 2)
         prompt = f"""
 You are a meal planning assistant for UK supermarket shoppers.
@@ -121,17 +122,51 @@ Create a {request.days}-day dinner plan for {request.num_people} people.
 Target ingredient spend of no more than {budget_target} GBP.
 {_preferences_text(request.dietary_preferences)}
 
-Return strictly structured JSON for MealPlan.
-Every meal must include:
-- a realistic dinner name
-- servings matching the party size
-- estimated_cost_gbp
-- 3 to 6 ingredients with quantity, unit, and category
+Return ONLY valid JSON matching this exact shape:
+{{
+  "meals": [
+    {{
+      "day": 1,
+      "meal_type": "dinner",
+      "name": "Vegetable pasta",
+      "servings": {request.num_people},
+      "estimated_cost_gbp": 4.5,
+      "ingredients": [
+        {{"ingredient": "pasta", "quantity": 500, "unit": "g", "category": "pantry"}},
+        {{"ingredient": "tomato sauce", "quantity": 700, "unit": "g", "category": "pantry"}},
+        {{"ingredient": "courgettes", "quantity": 2, "unit": "whole", "category": "produce"}}
+      ]
+    }}
+  ]
+}}
 
-Prefer ingredients commonly available at Tesco and Sainsbury's.
+Requirements:
+- meals must contain exactly {request.days} items, one for each day 1..{request.days}
+- each meal must be a dinner
+- each meal must include 3 to 6 ingredients
+- prefer ingredients commonly available at Tesco and Sainsbury's
+- no markdown, no commentary, no code fences
 """
-        result = structured_llm.invoke(prompt)
-        if isinstance(result, MealPlan):
-            return result, "bedrock"
-        return MealPlan.model_validate(result), "bedrock"
+        try:
+            response = self._llm().converse(
+                modelId=self.model_id,
+                messages=[{"role": "user", "content": [{"text": prompt}]}],
+                inferenceConfig={"temperature": 0.2, "maxTokens": 4096},
+            )
+            content = response["output"]["message"]["content"]
+            text = "\n".join(
+                block.get("text", "")
+                for block in content
+                if isinstance(block, dict) and "text" in block
+            )
+            meal_plan = MealPlan.model_validate(self._extract_json_object(text))
+            if not meal_plan.meals:
+                raise ValueError("Model returned an empty meal plan")
+            return meal_plan, "bedrock"
+        except Exception as exc:
+            if _require_bedrock():
+                raise RuntimeError(
+                    f"Bedrock planning failed for model {self.model_id} in region {self.region}"
+                ) from exc
+            return _build_demo_meal_plan(request), "demo"
 

@@ -65,3 +65,16 @@ export interface PlanResult {
   provider: 'bedrock' | 'demo'
 }
 
+export interface GroceryCliToolStatus {
+  available: boolean
+  authenticated: boolean
+  status: string
+  detail: string
+}
+
+export interface ToolingHealth {
+  grocery_cli: Record<Shop, GroceryCliToolStatus>
+  browser_enabled: boolean
+  require_live_grocery: boolean
+}
+

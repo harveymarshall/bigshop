@@ -1,17 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import './App.css'
-import { createMealPlan } from './api/client'
+import { createMealPlan, fetchToolingHealth } from './api/client'
 import { CartView } from './components/CartView'
 import { MealPlanView } from './components/MealPlanView'
 import { PlanForm } from './components/PlanForm'
 import { ShoppingListView } from './components/ShoppingListView'
-import type { PlanRequest, PlanResult } from './types/api'
+import type { PlanRequest, PlanResult, ToolingHealth } from './types/api'
 
 function App() {
   const [result, setResult] = useState<PlanResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [toolingHealth, setToolingHealth] = useState<ToolingHealth | null>(null)
+  const [toolingError, setToolingError] = useState<string | null>(null)
+
+  useEffect(() => {
+    async function loadToolingHealth() {
+      try {
+        const health = await fetchToolingHealth()
+        setToolingHealth(health)
+        setToolingError(null)
+      } catch (healthError) {
+        setToolingError(healthError instanceof Error ? healthError.message : 'Tooling health check failed')
+      }
+    }
+
+    void loadToolingHealth()
+  }, [])
 
   async function handleSubmit(request: PlanRequest) {
     try {
@@ -41,6 +57,25 @@ function App() {
       </section>
 
       <PlanForm isSubmitting={isSubmitting} onSubmit={handleSubmit} />
+
+      {toolingHealth ? (
+        <section className="tooling-panel">
+          <h3>Tooling readiness</h3>
+          <p>
+            Live grocery mode: {toolingHealth.require_live_grocery ? 'required' : 'optional'} | Browser fallback:{' '}
+            {toolingHealth.browser_enabled ? 'enabled' : 'disabled'}
+          </p>
+          <ul className="notes-list">
+            {Object.entries(toolingHealth.grocery_cli).map(([shop, status]) => (
+              <li key={shop}>
+                <strong>{shop}</strong>: {status.status} - {status.detail}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {toolingError ? <p className="error-banner">{toolingError}</p> : null}
 
       {error ? <p className="error-banner">{error}</p> : null}
 
