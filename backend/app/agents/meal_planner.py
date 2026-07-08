@@ -6,7 +6,14 @@ import os
 import re
 from typing import Sequence
 
-from app.schemas import IngredientQuantity, MealPlan, MealPlanItem, MealType, PlanRequest
+from app.schemas import (
+    BudgetRevisionContext,
+    IngredientQuantity,
+    MealPlan,
+    MealPlanItem,
+    MealType,
+    PlanRequest,
+)
 
 
 DEFAULT_MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "google.gemma-4-31b")
@@ -221,8 +228,30 @@ class MealPlannerAgent:
             raise ValueError("Model response did not contain JSON")
         return json.loads(match.group(0))
 
-    def plan(self, request: PlanRequest) -> tuple[MealPlan, str]:
+    def plan(self, request: PlanRequest, revision: BudgetRevisionContext | None = None) -> tuple[MealPlan, str]:
         budget_target = round(request.budget_gbp * 0.7, 2)
+        revision_text = ""
+        if revision is not None:
+            expensive_lines = "\n".join(
+                f"- {item.ingredient}: £{item.total_gbp:.2f} ({item.name})"
+                for item in revision.top_line_items
+            )
+            prior_summary = revision.prior_plan_summary or "No prior plan summary available."
+            revision_text = f"""
+You are revising a previous plan because the costed cart is over budget.
+Attempt: {revision.attempt}
+Weekly budget: £{revision.budget_gbp:.2f}
+Previous cart total: £{revision.cart_total_gbp:.2f} (over by £{revision.over_budget_gbp:.2f})
+
+Most expensive cart lines:
+{expensive_lines or "- (none provided)"}
+
+Prior plan summary:
+{prior_summary}
+
+Revise the plan to reduce total cost by increasing ingredient reuse across meals and swapping expensive ingredients for cheaper alternatives.
+Keep the same meal_types per day and preserve repetition rules if they are enabled.
+"""
         prompt = f"""
 You are a meal planning assistant for UK supermarket shoppers.
 Create a {request.days}-day meal plan for {request.num_people} people.
@@ -230,6 +259,7 @@ Include these meal types for each day: {_meal_types_text(request.meal_types)}.
 {_repeat_rules_text(request)}
 Target ingredient spend of no more than {budget_target} GBP.
 {_preferences_text(request.dietary_preferences)}
+{revision_text}
 
 Return ONLY valid JSON matching this exact shape:
 {{
@@ -254,6 +284,8 @@ Requirements:
 - include one entry for each selected meal type on every day 1..{request.days}
 - meal_type must be one of: {_meal_types_text(request.meal_types)}
 - when breakfast or lunch repetition is requested, reuse the same meal name and ingredients across consecutive days before switching
+- reuse ingredients across meals where it helps keep the total cost within budget (shared pantry staples, one protein used in multiple meals, batch-cooked bases)
+- minimize the number of unique shopping list items while keeping meals reasonably varied
 - each meal must include 3 to 6 ingredients
 - prefer ingredients commonly available at Tesco and Sainsbury's
 - no markdown, no commentary, no code fences
