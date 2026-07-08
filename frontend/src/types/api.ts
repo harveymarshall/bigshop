@@ -1,0 +1,67 @@
+export type Shop = 'tesco' | 'sainsburys'
+
+export interface PlanRequest {
+  budget_gbp: number
+  num_people: number
+  shop: Shop
+  dietary_preferences: string[]
+  days: number
+}
+
+export interface IngredientQuantity {
+  ingredient: string
+  quantity: number
+  unit: string
+  category: string
+}
+
+export interface MealPlanItem {
+  day: number
+  meal_type: 'breakfast' | 'lunch' | 'dinner'
+  name: string
+  servings: number
+  estimated_cost_gbp: number
+  ingredients: IngredientQuantity[]
+}
+
+export interface MealPlan {
+  meals: MealPlanItem[]
+}
+
+export interface ShoppingListItem {
+  ingredient: string
+  quantity: number
+  unit: string
+  category: string
+}
+
+export interface ShoppingList {
+  items: ShoppingListItem[]
+}
+
+export interface CartLineItem {
+  ingredient: string
+  product_id: string
+  name: string
+  price_gbp: number
+  qty: number
+  total_gbp: number
+  source: 'cli' | 'browser' | 'mock'
+  substitution_note: string | null
+}
+
+export interface CartResult {
+  line_items: CartLineItem[]
+  total_gbp: number
+  budget_gbp: number
+  within_budget: boolean
+  notes: string[]
+}
+
+export interface PlanResult {
+  meal_plan: MealPlan
+  shopping_list: ShoppingList
+  cart: CartResult
+  provider: 'bedrock' | 'demo'
+}
+

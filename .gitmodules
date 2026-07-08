@@ -1,0 +1,3 @@
+[submodule "vendor/uk-grocery-cli"]
+	path = vendor/uk-grocery-cli
+	url = https://github.com/abracadabra50/uk-grocery-cli.git
