@@ -22,6 +22,7 @@ class PlanRequest(BaseModel):
     shop: Shop
     dietary_preferences: list[str] = Field(default_factory=list)
     days: int = Field(default=7, ge=1, le=14)
+    meal_types: list[MealType] = Field(default_factory=lambda: ["dinner"])
 
     @field_validator("dietary_preferences", mode="before")
     @classmethod
@@ -33,6 +34,24 @@ class PlanRequest(BaseModel):
         if isinstance(value, list):
             return [str(item).strip() for item in value if str(item).strip()]
         raise TypeError("dietary_preferences must be a string or a list of strings")
+
+    @field_validator("meal_types", mode="before")
+    @classmethod
+    def normalize_meal_types(cls, value: object) -> list[str]:
+        if value is None:
+            return ["dinner"]
+        if isinstance(value, str):
+            normalized = [item.strip().lower() for item in value.split(",") if item.strip()]
+        elif isinstance(value, list):
+            normalized = [str(item).strip().lower() for item in value if str(item).strip()]
+        else:
+            raise TypeError("meal_types must be a string or a list of strings")
+
+        deduped: list[str] = []
+        for meal_type in normalized:
+            if meal_type not in deduped:
+                deduped.append(meal_type)
+        return deduped or ["dinner"]
 
 
 class MealPlanItem(BaseModel):

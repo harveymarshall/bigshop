@@ -1,4 +1,5 @@
 export type Shop = 'tesco' | 'sainsburys'
+export type MealType = 'breakfast' | 'lunch' | 'dinner'
 
 export interface PlanRequest {
   budget_gbp: number
@@ -6,6 +7,7 @@ export interface PlanRequest {
   shop: Shop
   dietary_preferences: string[]
   days: number
+  meal_types: MealType[]
 }
 
 export interface IngredientQuantity {
@@ -17,7 +19,7 @@ export interface IngredientQuantity {
 
 export interface MealPlanItem {
   day: number
-  meal_type: 'breakfast' | 'lunch' | 'dinner'
+  meal_type: MealType
   name: string
   servings: number
   estimated_cost_gbp: number
