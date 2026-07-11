@@ -1,11 +1,16 @@
+from __future__ import annotations
+
+import os
+
 from fastapi.testclient import TestClient
 
 from app import main
+from app.agents import runner
 
 
 def setup_function() -> None:
-    main.use_deployed_agentcore.cache_clear() if hasattr(main.use_deployed_agentcore, "cache_clear") else None
-    main.os.environ["USE_DEPLOYED_AGENTCORE"] = "false"
+    runner.get_agent_runner.cache_clear()
+    os.environ["USE_DEPLOYED_AGENTCORE"] = "false"
 
 
 client = TestClient(main.app)

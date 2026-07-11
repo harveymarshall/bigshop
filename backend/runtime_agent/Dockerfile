@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN uv pip install --system --no-cache -r requirements.txt
 
-COPY schemas.py agent.py budget_optimizer.py ./
+COPY schemas.py agent.py budget_optimizer.py tools_registry.py meal_shop_agent.py ./
 
 EXPOSE 8080
 
