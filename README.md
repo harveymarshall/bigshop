@@ -21,6 +21,16 @@ bigshop/
 
 ### 1. Install dependencies
 
+From the repo root, you can install frontend and backend dependencies in one step with [Task](https://taskfile.dev/):
+
+```bash
+task set-up
+```
+
+This runs `npm install` in `frontend/`, `uv sync` in `backend/`, and creates `backend/.env` with default local settings if it does not already exist.
+
+Alternatively, install each part manually:
+
 Frontend:
 
 ```bash
@@ -45,7 +55,7 @@ npx playwright install chromium
 
 ### 2. Configure local env
 
-Create `backend/.env` with:
+If you used `task set-up`, `backend/.env` is already created. Otherwise, create `backend/.env` with:
 
 ```bash
 AWS_REGION=us-east-1

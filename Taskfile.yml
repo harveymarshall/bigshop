@@ -1,0 +1,13 @@
+version: '3'
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  set-up:
+    desc: Install frontend and backend dependencies for local development
+    cmds:
+      - bash scripts/setup-local.sh
