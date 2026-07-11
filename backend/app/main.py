@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import os
-from uuid import uuid4
 
-from fastapi import FastAPI
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agentcore_runtime import deployed_agentcore_runtime_arn, use_deployed_agentcore
-from app.agents.supervisor import compile_graph
+from app.agents.runner import run_plan_agent
 from app.schemas import PlanRequest, PlanResult
 from app.tools.grocery_cli import diagnose_cli
 
@@ -22,8 +20,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-graph = compile_graph()
 
 
 @app.get("/api/health")
@@ -47,21 +43,7 @@ def tooling_health() -> dict[str, object]:
 
 @app.post("/api/plan", response_model=PlanResult)
 def create_plan(request: PlanRequest) -> PlanResult:
-    thread_id = f"local-{uuid4()}"
     try:
-        state = graph.invoke(
-            {"request": request},
-            config={"configurable": {"thread_id": thread_id}},
-        )
+        return run_plan_agent(request)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:
-        raise
-    return PlanResult(
-        meal_plan=state["meal_plan"],
-        shopping_list=state["shopping_list"],
-        cart=state["cart"],
-        provider=state.get("provider", "demo"),
-        budget_fit=state.get("budget_fit"),
-    )
-
