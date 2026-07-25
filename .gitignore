@@ -11,6 +11,11 @@ backend/__pycache__/
 frontend/node_modules/
 frontend/dist/
 
+quick-capture/node_modules/
+quick-capture/dist/
+quick-capture/cdk.out/
+quick-capture/coverage/
+
 vendor/uk-grocery-cli/node_modules/
 vendor/uk-grocery-cli/dist/
 

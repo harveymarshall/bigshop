@@ -12,10 +12,23 @@ The app uses a React + Vite frontend, a FastAPI backend managed with `uv`, and a
 
 ```text
 bigshop/
-├── frontend/  # React + Vite UI
-├── backend/   # FastAPI + LangGraph + AgentCore entrypoint
-└── vendor/    # grocery tooling such as uk-grocery-cli
+├── frontend/       # React + Vite UI
+├── backend/        # FastAPI + LangGraph + AgentCore entrypoint
+├── quick-capture/  # Lambda + API Gateway notes endpoint (iPhone Shortcuts → S3)
+└── vendor/         # grocery tooling such as uk-grocery-cli
 ```
+
+### Quick capture (iPhone Shortcuts → S3)
+
+Capture grocery ideas or reminders from your phone into a private S3 bucket:
+
+```bash
+cd quick-capture
+npm install
+npm run deploy
+```
+
+See [`quick-capture/README.md`](quick-capture/README.md) for the Shortcuts setup and API details.
 
 ## Quickstart
 

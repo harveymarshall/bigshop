@@ -11,3 +11,15 @@ tasks:
     desc: Install frontend and backend dependencies for local development
     cmds:
       - bash scripts/setup-local.sh
+
+  quick-capture:test:
+    desc: Run quick-capture unit tests
+    dir: quick-capture
+    cmds:
+      - npm test
+
+  quick-capture:deploy:
+    desc: Deploy the iPhone Shortcuts notes endpoint (Lambda + API Gateway + S3)
+    dir: quick-capture
+    cmds:
+      - npm run deploy

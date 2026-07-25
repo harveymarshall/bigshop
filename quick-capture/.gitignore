@@ -1,0 +1,10 @@
+*.js
+!jest.config.js
+*.d.ts
+node_modules
+dist
+cdk.out
+coverage
+.env
+.cdk.staging
+*.log
